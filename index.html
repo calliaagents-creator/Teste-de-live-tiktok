@@ -11,7 +11,11 @@ html,body{height:100%;overflow:hidden;background:#000;font-family:system-ui,sans
 #luz{position:absolute;left:50%;bottom:calc(var(--u)*14);width:calc(var(--u)*96);height:calc(var(--u)*40);transform:translateX(-50%);background:radial-gradient(ellipse,rgba(255,255,255,.22),transparent 70%)}
 canvas{position:absolute;inset:0;pointer-events:none;z-index:50}
 #hud{position:absolute;top:calc(var(--u)*12);left:calc(var(--u)*3);right:calc(var(--u)*3);z-index:40;display:flex;flex-direction:column;gap:calc(var(--u)*1.2);align-items:center}
-#tempo{font-weight:900;font-size:calc(var(--u)*11);color:#fff;text-shadow:0 0 calc(var(--u)*2) #000,0 calc(var(--u)*.4) 0 rgba(0,0,0,.6)}
+#tempo{width:100%;height:calc(var(--u)*3);background:rgba(0,0,0,.55);border-radius:calc(var(--u)*1.5);overflow:hidden;box-shadow:0 0 calc(var(--u)*1.5) rgba(0,0,0,.6)}
+#tempoFill{height:100%;width:100%;background:#4ade80;border-radius:calc(var(--u)*1.5)}
+#top{width:100%;display:none;flex-direction:column;gap:calc(var(--u)*.4);align-items:center}
+#top.on{display:flex}
+#top div{background:rgba(0,0,0,.5);color:#fff;border-radius:calc(var(--u)*1);padding:calc(var(--u)*.3) calc(var(--u)*1.6);font-weight:700;font-size:calc(var(--u)*2.6);white-space:nowrap}
 #bars{display:flex;gap:calc(var(--u)*1.2);width:100%}
 .bw{flex:1;background:rgba(0,0,0,.55);border-radius:calc(var(--u)*1.5);padding:calc(var(--u)*1) calc(var(--u)*.8);color:#fff;text-align:center}
 .nm{font-weight:700;font-size:calc(var(--u)*2.8);white-space:nowrap}
@@ -20,7 +24,7 @@ canvas{position:absolute;inset:0;pointer-events:none;z-index:50}
 .fill{height:100%;width:0;background:var(--c);transition:width .5s}
 .slot{position:absolute;height:calc(var(--u)*60);width:calc(var(--u)*60*var(--ar));transform:translateX(-50%) scale(var(--s,1));transform-origin:50% 100%;transition:left .9s cubic-bezier(.3,1.3,.5,1),bottom .9s cubic-bezier(.3,1.3,.5,1),transform .9s cubic-bezier(.3,1.3,.5,1)}
 .sombra{position:absolute;left:0;right:0;bottom:calc(var(--u)*-1.6);height:calc(var(--u)*4.5);background:radial-gradient(ellipse,rgba(0,0,0,.5),transparent 70%)}
-.rot{position:absolute;left:-25%;right:-25%;bottom:calc(var(--u)*-7);text-align:center;color:#fff;font-weight:800;font-size:calc(var(--u)*3.2);text-shadow:0 calc(var(--u)*.3) calc(var(--u)*1) #000}
+.rot{position:absolute;left:-25%;right:-25%;bottom:calc(var(--u)*-7.5);text-align:center;font-size:calc(var(--u)*5);filter:drop-shadow(0 2px 6px #000)}
 .tag{position:absolute;top:calc(var(--u)*-8);left:0;right:0;text-align:center;font-size:calc(var(--u)*7);filter:drop-shadow(0 2px 6px #000);z-index:5}
 .dan{position:absolute;inset:0;animation:pulo var(--t,.34s) ease-in-out infinite alternate}
 .cam{position:absolute;inset:0}
@@ -39,13 +43,14 @@ canvas{position:absolute;inset:0;pointer-events:none;z-index:50}
 @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
 #painel{display:none;position:fixed;bottom:8px;left:8px;background:rgba(0,0,0,.8);color:#fff;font:14px/1.5 system-ui;padding:10px 14px;border-radius:8px;z-index:99;max-width:340px}
 #painel.on{display:block}
+#raw{font:11px/1.3 monospace;opacity:.75;word-break:break-all;margin:4px 0}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="luz"></div>
   <div id="stage"></div>
-  <div id="hud"><div id="tempo">1:00</div><div id="bars"></div></div>
+  <div id="hud"><div id="tempo"><div id="tempoFill"></div></div><div id="bars"></div><div id="top"></div></div>
   <div id="banner"><h1 id="btxt"></h1></div>
   <div id="obrigado"></div>
   <canvas id="cf"></canvas>
@@ -53,6 +58,8 @@ canvas{position:absolute;inset:0;pointer-events:none;z-index:50}
 <div id="painel">
   <div id="st">Conectando ao TikFinity...</div>
   <div id="ult">Último presente: nenhum ainda</div>
+  <div id="ev"></div>
+  <div id="raw"></div>
   <div>Teclas 1 a 4 = +5 pontos. Shift + tecla = +50. R reinicia a rodada. D esconde este painel.</div>
 </div>
 
@@ -68,10 +75,10 @@ const CONFIG = {
   tempoFrente: 6000,    // quanto tempo (ms) quem recebeu presente fica na frente. 0 = fica até outra receber
   frente: { x: 50, b: 20, s: 1.2 }, // posição de quem vem pra frente (centro, perto da câmera, maior)
   personagens: [
-    { nome: "🌹 Rosa",      cor: "#ffd23f", foto: FOTOS[0].src, ar: ANIM[0].ar, video: ANIM[0].src, balanco: 4, ritmo: 0.34, presentes: ["Rose", "Rosa"] },
-    { nome: "🌌 Galáxia",   cor: "#7ec8ff", foto: FOTOS[1].src, ar: FOTOS[1].ar, balanco: 5, ritmo: 0.38, presentes: ["Galaxy", "Galáxia"] },
-    { nome: "💗 Heart Me",  cor: "#ff3b3b", foto: FOTOS[2].src, ar: FOTOS[2].ar, balanco: 4, ritmo: 0.42, presentes: ["Heart Me"] },
-    { nome: "🍩 Rosquinha", cor: "#ff8a3d", foto: FOTOS[3].src, ar: FOTOS[3].ar, balanco: 5, ritmo: 0.36, presentes: ["Doughnut", "Donut", "Rosquinha"] }
+    { nome: "🌹 Rosa", emoji: "🌹",      cor: "#ffd23f", foto: FOTOS[0].src, ar: ANIM[0].ar, video: ANIM[0].src, balanco: 4, ritmo: 0.34, presentes: ["Rose", "Rosa"] },
+    { nome: "🌌 Galáxia", emoji: "🌌",   cor: "#7ec8ff", foto: FOTOS[1].src, ar: FOTOS[1].ar, balanco: 5, ritmo: 0.38, presentes: ["Galaxy", "Galáxia"] },
+    { nome: "💗 Heart Me", emoji: "💗",  cor: "#ff3b3b", foto: FOTOS[2].src, ar: FOTOS[2].ar, balanco: 4, ritmo: 0.42, presentes: ["Heart Me"] },
+    { nome: "🍩 Rosquinha", emoji: "🍩", cor: "#ff8a3d", foto: FOTOS[3].src, ar: FOTOS[3].ar, balanco: 5, ritmo: 0.36, presentes: ["Doughnut", "Donut", "Rosquinha"] }
   ]
 };
 // posição de cada personagem na elipse: x (% da largura), b (altura do chão), s (tamanho)
@@ -81,7 +88,7 @@ const SLOTS = [ {x:19,b:42,s:.68}, {x:40,b:38,s:.72}, {x:60,b:38,s:.72}, {x:81,b
 const C = CONFIG.personagens;
 const app = document.getElementById("app"), stage = document.getElementById("stage"), bars = document.getElementById("bars");
 const cv = document.getElementById("cf"), cx = cv.getContext("2d");
-let pontos = C.map(() => 0), vitorias = C.map(() => 0), resto = CONFIG.duracaoRodada, pausa = false, P = [];
+let pontos = C.map(() => 0), vitorias = C.map(() => 0), doadores = {}, inicio = performance.now(), pausa = false, P = [];
 
 function ajusta() {
   const sw = Math.min(innerWidth, innerHeight * 9 / 16);
@@ -102,7 +109,7 @@ C.forEach((p, i) => {
   const corpo = p.video
     ? '<div class="dan" style="animation:none"><div class="cam"><img src="' + p.video + '" alt=""></div></div>'
     : '<div class="dan"><div class="cam baixo">' + img + '</div><div class="cam cima">' + img + '</div></div>';
-  s.innerHTML = '<div class="sombra"></div><div class="rot">' + p.nome + '</div><div class="tag"></div>' + corpo;
+  s.innerHTML = '<div class="sombra"></div><div class="rot">' + p.emoji + '</div><div class="tag"></div>' + corpo;
   stage.appendChild(s); p.el = s;
 
   const b = document.createElement("div");
@@ -127,6 +134,12 @@ function atualiza() {
     p.fill.style.width = (pontos[i] / Math.max(1, max) * 100) + "%";
   });
 }
+function mostraTop() {
+  const el = document.getElementById("top"), medalha = ["🥇", "🥈", "🥉"];
+  const lista = Object.entries(doadores).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  el.replaceChildren(...lista.map((d, i) => { const r = document.createElement("div"); r.textContent = medalha[i] + " " + d[0] + " · " + d[1]; return r; }));
+  el.classList.toggle("on", lista.length > 0);
+}
 function trazerFrente(i) {
   frente = i; clearTimeout(tFrente);
   if (CONFIG.tempoFrente > 0) tFrente = setTimeout(() => { frente = -1; atualiza(); }, CONFIG.tempoFrente);
@@ -144,13 +157,12 @@ function agradecer(quem) {
 function dar(i, n, quem) {
   if (pausa || !C[i]) return;
   pontos[i] += n;
+  const k = String(quem || "anônimo").replace(/^@/, ""); doadores[k] = (doadores[k] || 0) + n; mostraTop();
   trazerFrente(i);
   agradecer(quem);
   explodir(cv.width * CONFIG.frente.x / 100, 14, C[i].cor);
   atualiza();
 }
-
-const formata = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 
 function fim() {
   pausa = true;
@@ -165,16 +177,20 @@ function fim() {
   atualiza();
   setTimeout(() => {
     document.getElementById("banner").classList.remove("on");
-    pontos = C.map(() => 0); resto = CONFIG.duracaoRodada;
-    document.getElementById("tempo").textContent = formata(resto);
-    pausa = false; atualiza();
+    pontos = C.map(() => 0); doadores = {}; mostraTop();
+    inicio = performance.now(); pausa = false; atualiza();
   }, CONFIG.pausaFim);
 }
-setInterval(() => {
-  if (pausa) return;
-  resto--; document.getElementById("tempo").textContent = formata(Math.max(resto, 0));
-  if (resto <= 0) fim();
-}, 1000);
+// barra de tempo: esvazia aos poucos desde o primeiro instante (baseada no relógio, não perde tempo se a janela travar)
+const tFill = document.getElementById("tempoFill");
+function tick() {
+  if (pausa) { tFill.style.width = "0%"; return; }
+  const f = Math.max(0, 1 - (performance.now() - inicio) / (CONFIG.duracaoRodada * 1000));
+  tFill.style.width = (f * 100) + "%";
+  tFill.style.background = f > 0.5 ? "#4ade80" : f > 0.2 ? "#facc15" : "#f87171";
+  if (f <= 0) fim();
+}
+setInterval(tick, 250); // garante o fim da rodada mesmo se a tela parar de redesenhar
 
 /* ---- confete (só quando chega presente ou no fim da rodada) ---- */
 function explodir(x, n, c) {
@@ -183,6 +199,7 @@ function explodir(x, n, c) {
     P.push({ x, y: cv.height * 0.7, vx: (Math.random() - 0.5) * cv.width * 0.02, vy: -(Math.random() * 0.02 + 0.006) * cv.height, s: cv.width * (Math.random() * 0.012 + 0.006), c: i % 3 ? c : "#fff", g: cv.height * 0.0004 });
 }
 (function anima() {
+  tick();
   cx.clearRect(0, 0, cv.width, cv.height);
   P = P.filter(p => p.e ? p.y > -60 : p.y < cv.height + 20);
   for (const p of P) { p.x += p.vx; p.y += p.vy; p.vy += p.g; if (p.e) { cx.font = p.s + "px serif"; cx.fillText(p.e, p.x, p.y); } else { cx.fillStyle = p.c; cx.fillRect(p.x, p.y, p.s, p.s * 0.6); } }
@@ -193,7 +210,7 @@ function explodir(x, n, c) {
 addEventListener("keydown", e => {
   const m = /^Digit([1-4])$/.exec(e.code);
   if (m) dar(Number(m[1]) - 1, e.shiftKey ? 50 : 5, "Teste");
-  if (e.key.toLowerCase() === "r") { pontos = C.map(() => 0); resto = CONFIG.duracaoRodada; atualiza(); }
+  if (e.key.toLowerCase() === "r") { pontos = C.map(() => 0); doadores = {}; mostraTop(); inicio = performance.now(); atualiza(); }
   if (e.key.toLowerCase() === "d") document.getElementById("painel").classList.toggle("on");
 });
 
@@ -205,20 +222,27 @@ function presente(d) {
   ult.textContent = "Último presente: " + (nome || "(sem nome)") + " (valor " + valor + ")" + (d.nickname ? " de " + d.nickname : "");
   const alvo = nome.toLowerCase();
   const i = C.findIndex(p => p.presentes.some(x => x.toLowerCase() === alvo));
+  ult.textContent += i >= 0 ? " → conta para " + C[i].nome : " → NÃO conta (nome não está em CONFIG)";
+  try { document.getElementById("raw").textContent = JSON.stringify(d).slice(0, 400); console.log("[presente]", d); } catch (e) {}
   if (i >= 0) dar(i, CONFIG.contarPorValor ? valor : 1, d.nickname || d.uniqueId || "");
 }
+let nEv = 0;
 function conectar() {
   let ws;
   try { ws = new WebSocket("ws://127.0.0.1:" + CONFIG.porta + "/"); } catch (e) { return setTimeout(conectar, 3000); }
   ws.onopen = () => { st.textContent = "Conectado ao TikFinity"; };
   ws.onmessage = m => {
     let j; try { j = JSON.parse(m.data); } catch (e) { return; }
-    if (j && j.event === "gift") presente(j.data || {});
+    nEv++; const tipo = String((j && (j.event || j.type)) || "?");
+    document.getElementById("ev").textContent = "Eventos recebidos: " + nEv + " (último: " + tipo + ")";
+    try { document.getElementById("raw").textContent = JSON.stringify(j).slice(0, 400); } catch (e) {}
+    if (tipo.toLowerCase() === "gift") presente(j.data || j);
   };
   ws.onclose = () => { st.textContent = "TikFinity desconectado. Tentando de novo..."; setTimeout(conectar, 3000); };
 }
 conectar();
 atualiza();
+if (/debug/.test(location.search)) document.getElementById("painel").classList.add("on"); // abra o site com ?debug no final do endereço para ver o painel
 </script>
 </body>
 </html>
